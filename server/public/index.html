@@ -12,17 +12,49 @@
 
 <!-- Startskärm -->
 <section class="screen" id="home">
-  <div class="card">
-    <h1>syncUp</h1>
-    <p class="sub">Chatta med någon ny.</p>
+  <div class="home">
+    <header class="hero">
+      <h1>syncUp</h1>
+      <p class="tagline">Prata med någon ny. Anonymt, direkt i webbläsaren.</p>
+      <p class="live"><span class="dot"></span><span id="liveCount">Kollar vilka som är här...</span></p>
+    </header>
 
-    <p class="label">Intressen</p>
-    <div class="chips" id="interests"></div>
+    <div class="col">
+      <div class="card random">
+        <h2>Slumpa en chatt</h2>
+        <p class="sub">Välj gärna intressen, så matchas du med någon som gillar samma sak.</p>
+        <div class="chips" id="interests"></div>
+        <button class="primary big" id="anonBtn">Slumpa en chatt</button>
+        <p class="status" id="homeStatus"></p>
+      </div>
 
-    <button class="primary big" id="anonBtn">Chatta anonymt</button>
-    <button class="big" id="openAuthBtn">Logga in</button>
+      <div class="card question">
+        <p class="label">Dagens fråga</p>
+        <p class="question-text" id="dailyQuestion">...</p>
+      </div>
 
-    <p class="status" id="homeStatus"></p>
+      <ol class="steps">
+        <li><b>Välj</b> intressen eller ett ämnesrum</li>
+        <li><b>Chatta</b> med någon ny, utan konto</li>
+        <li><b>Tryck Nästa</b> när du vill prata med någon annan</li>
+      </ol>
+    </div>
+
+    <div class="col">
+      <div class="card topics">
+        <h2>Ämnesrum</h2>
+        <p class="sub">Öppna rum där alla som gillar samma sak kan prata.</p>
+        <div class="topic-grid" id="homeTopics"></div>
+      </div>
+
+      <div class="card account">
+        <h2>Spara dina chattar</h2>
+        <p class="sub">Med ett konto kan du skriva med vänner och skapa gruppchattar.</p>
+        <button class="big" id="openAuthBtn">Logga in eller skapa konto</button>
+      </div>
+    </div>
+
+    <p class="footer">Telefonnummer, mejl och fula ord döljs automatiskt. Var schysst!</p>
   </div>
 </section>
 
@@ -30,7 +62,7 @@
 <section class="screen hidden" id="auth">
   <form class="card" id="authForm">
     <h1>Logga in</h1>
-    <p class="sub">Konton matchas bara med andra konton.</p>
+    <p class="sub">Med konto kan du spara chattar och skapa grupper.</p>
     <input id="userInput" maxlength="16" placeholder="Användarnamn" autocomplete="username">
     <input id="passInput" maxlength="64" type="password" placeholder="Lösenord" autocomplete="current-password">
     <button class="primary big" type="submit" data-auth="login">Logga in</button>
@@ -40,7 +72,47 @@
   </form>
 </section>
 
-<!-- Chatt -->
+<!-- Inloggad: chattar, ämnesrum och slumpa -->
+<section class="screen hidden" id="lobby">
+  <header class="top">
+    <div class="avatar" id="meAvatar">?</div>
+    <div class="who">
+      <div class="name" id="meName"></div>
+      <div class="meta" id="lobbyMeta"></div>
+    </div>
+    <div class="actions">
+      <button id="logoutBtn">Logga ut</button>
+    </div>
+  </header>
+
+  <div class="lobby">
+    <div class="col">
+      <div class="card chats">
+        <div class="card-head">
+          <h2>Mina chattar</h2>
+          <button class="primary" id="newConvBtn">Ny chatt</button>
+        </div>
+        <div class="conv-list" id="convList"></div>
+        <p class="empty" id="convEmpty">Inga chattar än. Tryck på Ny chatt och skriv någons användarnamn.</p>
+      </div>
+
+      <div class="card random">
+        <h2>Slumpa en chatt</h2>
+        <p class="sub">Matchas med någon annan som är inloggad.</p>
+        <button class="primary big" id="lobbyRandomBtn">Slumpa en chatt</button>
+      </div>
+    </div>
+
+    <div class="col">
+      <div class="card topics">
+        <h2>Ämnesrum</h2>
+        <div class="topic-grid" id="lobbyTopics"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Chatt: slumpad, ämnesrum eller sparad -->
 <section class="screen hidden" id="chat">
   <header class="top">
     <div class="avatar" id="avatar">?</div>
@@ -52,6 +124,7 @@
       <button class="purple" id="botBtn" title="Chatta med testboten">Bot</button>
       <button class="amber" id="iceBtn" title="Slumpa en fråga att prata om">Fråga</button>
       <button class="primary" id="nextBtn">Nästa</button>
+      <button class="green" id="groupBtn">Gruppen</button>
       <button class="red" id="reportBtn">Rapportera</button>
       <button id="leaveBtn">Lämna</button>
     </div>
@@ -72,11 +145,51 @@
 <div class="modal hidden" id="reportModal">
   <div class="dialog">
     <h3>Rapportera <span id="reportName"></span></h3>
+    <div id="reportWho" class="hidden">
+      <p class="sub">Vem?</p>
+      <div class="chips pick" id="reportTargets"></div>
+    </div>
     <p class="sub">Välj orsak:</p>
     <div class="reasons" id="reasons"></div>
     <button class="link" id="reportCancel">Avbryt</button>
   </div>
 </div>
+
+<!-- Ny chatt -->
+<div class="modal hidden" id="convModal">
+  <form class="dialog" id="convForm">
+    <h3>Ny chatt</h3>
+    <p class="sub">Skriv ett användarnamn. Flera namn med komma blir en grupp.</p>
+    <input id="convMembers" maxlength="200" placeholder="t.ex. anna, bea" autocomplete="off">
+    <input id="convTitle" maxlength="30" placeholder="Gruppnamn (valfritt)" autocomplete="off">
+    <button class="primary big" type="submit">Starta chatt</button>
+    <button class="link" type="button" id="convCancel">Avbryt</button>
+    <p class="status" id="convStatus"></p>
+  </form>
+</div>
+
+<!-- Gruppens inställningar -->
+<div class="modal hidden" id="groupModal">
+  <div class="dialog">
+    <h3>Gruppen</h3>
+    <form class="inline" id="renameForm">
+      <input id="groupTitle" maxlength="30" placeholder="Gruppnamn" autocomplete="off">
+      <button class="primary" type="submit">Byt namn</button>
+    </form>
+    <p class="sub" id="groupCount"></p>
+    <div class="members" id="groupMembers"></div>
+    <form class="inline" id="addForm">
+      <input id="groupAdd" maxlength="16" placeholder="Användarnamn" autocomplete="off">
+      <button class="green" type="submit">Lägg till</button>
+    </form>
+    <p class="status" id="groupStatus"></p>
+    <button class="red big" type="button" id="leaveGroupBtn">Lämna gruppen</button>
+    <button class="link" type="button" id="groupClose">Stäng</button>
+  </div>
+</div>
+
+<!-- Nytt meddelande i en annan chatt -->
+<button class="toast hidden" id="toast" type="button"></button>
 
 <script src="app.js"></script>
 </body>

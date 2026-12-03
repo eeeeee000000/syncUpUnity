@@ -14,3 +14,8 @@ services:
       # adminnyckeln, syns under Environment på Render
       - key: ADMIN_KEY
         generateValue: true
+      # databasen för konton och chattar (gratis på upstash.com), fylls i under Environment på Render
+      - key: UPSTASH_REDIS_REST_URL
+        sync: false
+      - key: UPSTASH_REDIS_REST_TOKEN
+        sync: false

@@ -234,7 +234,8 @@ function render(s) {
 
   const cards = [
     [s.online, 'Online'], [s.anon, 'Anonyma'], [s.account, 'Med konto'], [s.rooms.length, 'Pågående chattar'],
-    [s.queued, 'Söker'], [s.stats.matches, 'Matchningar'], [s.stats.messages, 'Meddelanden'],
+    [s.queued, 'Söker'], [s.topics.reduce((sum, t) => sum + t.count, 0), 'I ämnesrum'],
+    [s.conversations, 'Sparade chattar'], [s.stats.matches, 'Matchningar'], [s.stats.messages, 'Meddelanden'],
     [s.reports.length, 'Rapporter'], [duration(s.uptimeSec), 'Servern har körts'],
   ];
   $('cards').innerHTML = cards.map(([n, l]) =>

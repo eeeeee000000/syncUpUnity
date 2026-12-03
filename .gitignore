@@ -74,6 +74,8 @@ crashlytics-build.properties
 # syncUp: konton och rapporter
 /server/users.json
 /server/users.json.tmp
+/server/conversations.json
+/server/conversations.json.tmp
 /server/reports.log
 /server/node_modules/
 

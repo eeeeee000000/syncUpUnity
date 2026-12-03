@@ -26,6 +26,59 @@ public class Msg
     public bool on;             // för typing
     public bool bot;
     public int id;              // meddelandets nummer, används för reaktioner
+    public string topic;        // ämnesrummet, t.ex. "spel"
+    public int count;           // hur många som är i ämnesrummet
+    public string target;       // vem man rapporterar i ett ämnesrum
+    public HistoryItem[] history; // det som skrivits i ämnesrummet innan man kom
+    public TopicCount[] topics; // hur många som är i varje ämnesrum
+
+    // Sparade chattar och grupper (bara konton)
+    public string chat;         // chattens id, t.ex. "c3"
+    public bool group;
+    public string title;        // gruppens namn, eller den andras namn i en privat chatt
+    public string owner;        // den som skapade gruppen
+    public string[] members;
+    public long t;              // när meddelandet skickades, millisekunder sedan 1970
+    public HistoryItem[] messages;
+    public ConvSummary[] list;
+}
+
+[Serializable]
+public class HistoryItem
+{
+    public int id;
+    public string sender;       // tomt för meddelanden som "X gick med"
+    public string text;
+    public long t;
+}
+
+[Serializable]
+public class TopicCount
+{
+    public string id;
+    public int count;
+}
+
+// En rad i listan med sparade chattar
+[Serializable]
+public class ConvSummary
+{
+    public string id;
+    public bool group;
+    public string title;
+    public string[] members;
+    public string owner;
+    public int unread;
+    public ConvLast last;
+    public long updated;
+}
+
+[Serializable]
+public class ConvLast
+{
+    public string sender;
+    public string text;
+    public long t;
 }
 
 // WebSocket-klient. Tar emot i bakgrunden men alla events körs på Unitys huvudtråd.

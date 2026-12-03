@@ -1,23 +1,22 @@
 'use strict';
 
-// Konton sparas i users.json. Lösenorden hashas med scrypt.
+// Konton sparas som users.json (se storage.js). Lösenorden hashas med scrypt.
 
-const fs = require('fs');
 const crypto = require('crypto');
+const { Saver } = require('./storage');
 
 const NAME_RE = /^[A-Za-z0-9_åäöÅÄÖ]{3,16}$/;
 const RESERVED_RE = /^(anonym|syncbot|admin)/i;
 
 class Accounts {
-  constructor(file) {
-    this.file = file;
+  constructor(store) {
     this.users = new Map(); // namn i gemener -> konto
-    try {
-      const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
-      for (const [key, value] of Object.entries(saved)) this.users.set(key, value);
-    } catch {
-      // ingen fil än
-    }
+    this.saver = new Saver(store, 'users.json', () => Object.fromEntries(this.users));
+  }
+
+  async load() {
+    const saved = (await this.saver.load()) || {};
+    for (const [key, value] of Object.entries(saved)) this.users.set(key, value);
   }
 
   get count() {
@@ -47,6 +46,12 @@ class Accounts {
     return crypto.timingSafeEqual(a, b) ? user : null;
   }
 
+  // Kontonamnet som det skrevs vid registreringen, eller null om kontot inte finns
+  find(name) {
+    const user = this.users.get(String(name).toLowerCase());
+    return user ? user.name : null;
+  }
+
   setBanned(name, banned) {
     const user = this.users.get(String(name).toLowerCase());
     if (!user) return false;
@@ -61,9 +66,11 @@ class Accounts {
   }
 
   save() {
-    const tmp = this.file + '.tmp';
-    fs.writeFileSync(tmp, JSON.stringify(Object.fromEntries(this.users), null, 2));
-    fs.renameSync(tmp, this.file);
+    this.saver.save();
+  }
+
+  flush() {
+    return this.saver.flush();
   }
 }
 

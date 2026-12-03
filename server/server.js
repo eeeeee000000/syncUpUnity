@@ -1,7 +1,8 @@
 'use strict';
 
 // syncUp-servern. Kör med "Starta syncUp.bat" eller npm start.
-// Inställningar: PORT, DATA_DIR, ADMIN_KEY, HOSTED, PUBLIC_URL, INTEREST_WAIT_MS, BOT_SPEED, LOG_FILE
+// Inställningar: PORT, DATA_DIR, ADMIN_KEY, HOSTED, PUBLIC_URL, INTEREST_WAIT_MS, BOT_SPEED, LOG_FILE,
+//                UPSTASH_REDIS_REST_URL + UPSTASH_REDIS_REST_TOKEN (spara konton och chattar i en databas i stället för filer)
 
 const http = require('http');
 const fs = require('fs');
@@ -10,11 +11,13 @@ const path = require('path');
 const crypto = require('crypto');
 const { WebSocketServer } = require('./miniws');
 const { Accounts } = require('./accounts');
+const { Conversations } = require('./conversations');
 const { createFilter } = require('./filter');
 const { Reports } = require('./reports');
 const { createHub } = require('./hub');
 const { createAdmin } = require('./admin');
 const { ConnectionCounter, clientIp, securityHeaders } = require('./security');
+const { createStore } = require('./storage');
 
 // Unity startar servern utan fönster och läser loggen från den här filen i stället
 // Skrivs direkt (sync), annars hinner raderna inte sparas när Unity stänger servern
@@ -42,11 +45,18 @@ const PING_INTERVAL_MS = 30000;
 const MATCH_INTERVAL_MS = 1000;
 const MAX_CONNECTIONS_PER_IP = Number(process.env.MAX_CONNECTIONS_PER_IP) || 20;
 
-const accounts = new Accounts(path.join(DATA_DIR, 'users.json'));
+const store = createStore({
+  dir: DATA_DIR,
+  redisUrl: process.env.UPSTASH_REDIS_REST_URL,
+  redisToken: process.env.UPSTASH_REDIS_REST_TOKEN,
+});
+const accounts = new Accounts(store);
 const filter = createFilter(path.join(__dirname, 'badwords.txt'));
 const reports = new Reports(path.join(DATA_DIR, 'reports.log'));
+const conversations = new Conversations(store);
 const hub = createHub({
   accounts,
+  conversations,
   reports,
   filterText: filter.filterText,
   interestWaitMs: Number(process.env.INTEREST_WAIT_MS) || 5000,
@@ -89,6 +99,11 @@ const server = http.createServer((req, res) => {
   const headers = securityHeaders(url.pathname === '/admin' || url.pathname.startsWith('/admin/'));
   for (const [name, value] of Object.entries(headers)) res.setHeader(name, value);
   if (admin.handle(req, res, url)) return;
+  // Startsidan visar hur många som är online och i varje ämnesrum
+  if (url.pathname === '/api/lobby') {
+    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+    return res.end(JSON.stringify(hub.lobby()));
+  }
   if (url.pathname === '/status') {
     res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' });
     return res.end(`syncUp-servern körs. Online just nu: ${hub.onlineCount}\n`);
@@ -142,9 +157,22 @@ function lanAddresses() {
     .map((a) => a.address);
 }
 
-server.listen(PORT, () => {
+// Sparad data läses in innan servern tar emot någon. Går det inte startar servern inte alls,
+// annars skulle tomma listor kunna skriva över det som finns i databasen.
+Promise.all([accounts.load(), conversations.load()])
+  .then(() => server.listen(PORT, onListening))
+  .catch((err) => {
+    console.error(`Kunde inte läsa sparad data (${store.description}): ${err.message}`);
+    process.exit(1);
+  });
+
+function onListening() {
   console.log(`syncUp-servern lyssnar på port ${PORT}${HOSTED ? ' (online)' : ''}`);
-  console.log(`Konton: ${accounts.count} st, ordfilter: ${filter.wordCount} ord`);
+  console.log(`Konton: ${accounts.count} st, sparade chattar: ${conversations.count} st, ordfilter: ${filter.wordCount} ord`);
+  console.log(`Sparar i: ${store.description}`);
+  if (HOSTED && store.description !== 'Upstash Redis') {
+    console.log('OBS: konton och chattar försvinner när Render startar om servern. Se README om databasen.');
+  }
   console.log('');
   if (HOSTED) {
     const base = PUBLIC_URL || '(din Render-adress)';
@@ -168,7 +196,7 @@ server.listen(PORT, () => {
     openInBrowser(`http://localhost:${PORT}`);
     openInBrowser(adminUrl);
   }
-});
+}
 
 // Om servern redan körs (t.ex. i ett annat fönster) öppnas bara chatten
 server.on('error', (err) => {
@@ -189,7 +217,17 @@ function openInBrowser(url, done) {
   });
 }
 
-process.on('SIGINT', () => {
-  console.log('\nStänger ner...');
-  process.exit(0);
-});
+// Konton och chattar sparas med en liten fördröjning, så det som är kvar sparas innan servern stängs.
+// Högst 5 sekunder, om databasen inte svarar.
+const SHUTDOWN_WAIT_MS = 5000;
+let shuttingDown = false;
+// SIGHUP: fönstret stängs (Windows)
+for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
+  process.on(signal, () => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    console.log('\nStänger ner...');
+    const timeout = new Promise((resolve) => setTimeout(resolve, SHUTDOWN_WAIT_MS));
+    Promise.race([Promise.all([accounts.flush(), conversations.flush()]), timeout]).then(() => process.exit(0));
+  });
+}
